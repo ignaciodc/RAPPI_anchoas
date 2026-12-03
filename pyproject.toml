@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rappi-delta-x"
+dynamic = ["version"]
+description = "Control en Python de un robot Delta X con ventosa para mover anchoas: API, simulación y diagnóstico por USB."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["pyserial>=3.5"]
+keywords = ["delta x", "robot", "g-code", "pyserial"]
+
+[project.optional-dependencies]
+dev = ["ruff"]
+
+[tool.setuptools]
+packages = ["delta_x", "delta_x.drivers"]
+
+[tool.setuptools.dynamic]
+version = { attr = "delta_x.__version__" }
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM"]
+# E501: líneas largas permitidas. B027: Driver.reconectar/cerrar son ganchos opcionales a propósito.
+ignore = ["E501", "B027"]

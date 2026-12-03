@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Herramientas
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+
+# Editores y sistema
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Datos locales: la posición inicial es de CADA instalación (se crea con establecer_pos_ini())
+pos_ini.json
+
+# Copia antigua anidada del proyecto (rappi_delta_x/rappi_delta_x). Bórrala; mientras tanto no se sube.
+/rappi_delta_x/
+
+# Paquetes descargados
+*.zip
