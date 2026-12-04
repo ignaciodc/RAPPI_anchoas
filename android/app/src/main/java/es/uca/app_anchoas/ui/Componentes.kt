@@ -1,5 +1,6 @@
 package es.uca.app_anchoas.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,10 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import es.uca.app_anchoas.R
 
 /** Pregunta de confirmación antes de una acción que mueve el robot o lo reinicia. */
 internal data class Confirmacion(val titulo: String, val texto: String, val alAceptar: () -> Unit)
@@ -59,6 +62,14 @@ internal fun Cabecera(ui: UiState, titulo: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Fondo blanco fijo: el logo es azul oscuro y no se vería con el tema oscuro
+        Surface(color = Color.White, shape = MaterialTheme.shapes.small, modifier = Modifier.padding(end = 12.dp)) {
+            Image(
+                painter = painterResource(R.drawable.logo_casa_santona),
+                contentDescription = "Casa Santoña",
+                modifier = Modifier.height(40.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(titulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("RAPPI · Delta X 2 · ${ui.servidor}", style = MaterialTheme.typography.bodySmall)
