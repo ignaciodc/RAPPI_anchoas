@@ -23,6 +23,14 @@ class Driver(ABC):
         """Envía un comando que responde con una línea de datos y SIN 'Ok' (p. ej. G93)."""
         raise NotImplementedError(f"{type(self).__name__} no soporta consultas")
 
+    def destino(self) -> dict:
+        """Con qué está conectado el driver (para mostrarlo en la app)."""
+        return {"tipo": "desconocido"}
+
+    def cambiar_destino(self, host: str, puerto: int) -> None:
+        """Cambia la IP y el puerto del robot y reconecta (solo los drivers de red)."""
+        raise NotImplementedError(f"{type(self).__name__} no permite cambiar la IP del robot")
+
     def reconectar(self) -> None:
         """Vuelve a abrir la conexión (si hace falta, por ejemplo tras un reinicio del robot)."""
 

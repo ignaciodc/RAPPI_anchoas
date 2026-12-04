@@ -6,13 +6,14 @@ from dataclasses import replace
 from pathlib import Path
 
 from delta_x import Config, DriverSimulado, RobotDeltaX
+from delta_x.ajustes import AlmacenAjustes
 from delta_x.servidor import crear_app, esperar_ciclo
 
 
 def crear(token=None, driver=None):
     tmp = tempfile.TemporaryDirectory()
     cfg = replace(
-        Config(archivo_pos_ini=Path(tmp.name) / "pos_ini.json"),
+        Config(archivo_pos_ini=Path(tmp.name) / "pos_ini.json", archivo_ajustes=Path(tmp.name) / "ajustes.json"),
         espera_tras_succionar_s=0.0,
         espera_soplo_s=0.0,
     )
@@ -137,6 +138,100 @@ class TestServidor(unittest.TestCase):
         self.assertEqual(r.status_code, 409)
 
 
+class SimuladoUsb(DriverSimulado):
+    """Como el USB: no tiene IP que cambiar."""
+
+    def destino(self):
+        return {"tipo": "usb", "puerto": "COM4"}
+
+    def cambiar_destino(self, host, puerto):
+        raise NotImplementedError
+
+
+class TestAjustesDesdeLaApp(unittest.TestCase):
+    def setUp(self):
+        self.tmp, self.sim, self.robot, self.app = crear()
+        self.addCleanup(self.tmp.cleanup)
+        self.c = self.app.test_client()
+        self.guardado = AlmacenAjustes(self.robot.cfg.archivo_ajustes)
+
+    def test_la_configuracion_incluye_la_conexion_con_el_robot(self):
+        r = self.c.get("/api/configuracion").get_json()["robot"]
+        self.assertEqual((r["tipo"], r["editable"]), ("simulado", True))
+
+    # ----- alturas Z ------------------------------------------------------------------------
+    def test_cambiar_alturas_las_aplica_y_las_guarda(self):
+        r = self.c.put("/api/configuracion", json={"z_recoger": -780, "z_soltar": -775})
+        self.assertEqual(r.status_code, 200)
+        ciclo = r.get_json()["ciclo"]
+        self.assertEqual((ciclo["z_recoger"], ciclo["z_soltar"]), (-780.0, -775.0))
+        self.assertEqual(self.c.get("/api/configuracion").get_json()["ciclo"]["z_recoger"], -780.0)
+        self.assertEqual(self.guardado.cargar(), {"z_recoger": -780.0, "z_soltar": -775.0})
+        self.assertEqual(self.robot.cfg.z_recoger, -780.0)
+        self.assertEqual(self.sim.comandos, [])  # cambiar una altura no mueve el robot
+
+    def test_z_seguro_y_trabajo(self):
+        self.c.put("/api/configuracion", json={"z_seguro": -750, "z_trabajo": -760})
+        self.c.post("/api/mover", json={"x": 1, "y": 2})  # sin z: usa la de trabajo nueva
+        self.assertIn("G1 X1.00 Y2.00 Z-760.00 F50", self.sim.comandos)
+
+    def test_altura_fuera_de_rango_no_cambia_nada(self):
+        r = self.c.put("/api/configuracion", json={"z_recoger": -780, "z_soltar": -900})
+        self.assertEqual((r.status_code, r.get_json()["codigo"]), (422, "fuera_de_rango"))
+        self.assertEqual(self.robot.cfg.z_recoger, -768.0)  # ni siquiera la válida
+        self.assertEqual(self.guardado.cargar(), {})
+
+    def test_recoger_por_encima_de_la_z_segura_se_rechaza(self):
+        r = self.c.put("/api/configuracion", json={"z_recoger": -740})
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("por encima de la Z segura", r.get_json()["error"])
+
+    def test_alturas_datos_invalidos(self):
+        for cuerpo in ({}, {"z_recoger": "abajo"}, {"z_recoger": None}, {"z_recoger": float("nan")}, {"otra": 1}):
+            self.assertEqual(self.c.put("/api/configuracion", json=cuerpo).status_code, 400, cuerpo)
+        self.assertEqual(self.guardado.cargar(), {})
+
+    # ----- IP del robot ------------------------------------------------------------------------
+    def test_cambiar_la_ip_del_robot(self):
+        r = self.c.put("/api/robot/conexion", json={"ip": "192.168.101.50", "puerto": 12346})
+        self.assertEqual(r.status_code, 200)
+        robot = r.get_json()["robot"]
+        self.assertEqual((robot["ip"], robot["puerto"]), ("192.168.101.50", 12346))
+        self.assertEqual((self.sim.host, self.sim.puerto), ("192.168.101.50", 12346))
+        self.assertEqual(self.guardado.cargar(), {"ip_robot": "192.168.101.50", "puerto_tcp": 12346})
+        self.assertEqual(self.robot.cfg.ip_robot, "192.168.101.50")
+
+    def test_sin_puerto_se_mantiene_el_actual(self):
+        self.c.put("/api/robot/conexion", json={"ip": "robot.local"})
+        self.assertEqual(self.sim.puerto, 12345)
+
+    def test_ip_o_puerto_invalidos(self):
+        malos = [
+            {}, {"ip": ""}, {"ip": 5}, {"ip": "http://1.2.3.4"}, {"ip": "1.2.3.4:80"}, {"ip": "999.1.1.1"},
+            {"ip": "a b"}, {"ip": "1.2.3.4", "puerto": 0}, {"ip": "1.2.3.4", "puerto": 70000},
+            {"ip": "1.2.3.4", "puerto": 1.5}, {"ip": "1.2.3.4", "puerto": "80"},
+        ]
+        for cuerpo in malos:
+            self.assertEqual(self.c.put("/api/robot/conexion", json=cuerpo).status_code, 400, cuerpo)
+        self.assertEqual(self.guardado.cargar(), {})
+
+    def test_por_usb_no_hay_ip_que_cambiar(self):
+        tmp, _, _, app = crear(driver=SimuladoUsb(verboso=False))
+        self.addCleanup(tmp.cleanup)
+        c = app.test_client()
+        self.assertFalse(c.get("/api/configuracion").get_json()["robot"]["editable"])
+        r = c.put("/api/robot/conexion", json={"ip": "1.2.3.4"})
+        self.assertEqual((r.status_code, r.get_json()["codigo"]), (409, "ocupado"))
+        self.assertIn("USB", r.get_json()["error"])
+
+    def test_ajustes_requieren_token(self):
+        tmp, _, _, app = crear(token="secreto")
+        self.addCleanup(tmp.cleanup)
+        c = app.test_client()
+        self.assertEqual(c.put("/api/configuracion", json={"z_recoger": -780}).status_code, 401)
+        self.assertEqual(c.put("/api/robot/conexion", json={"ip": "1.2.3.4"}).status_code, 401)
+
+
 class SimuladoBloqueable(DriverSimulado):
     """Se queda esperando en el primer G1 hasta que se libere (para probar parar en pleno ciclo)."""
 
@@ -167,6 +262,9 @@ class TestServidorConcurrencia(unittest.TestCase):
         self.assertEqual(c.post("/api/mover", json={"x": 1, "y": 1}).status_code, 409)
         self.assertEqual(c.post("/api/ciclo", json=TestServidor.CICLO).status_code, 409)
         self.assertEqual(c.get("/api/posicion").status_code, 409)  # robot ocupado: no se cuelga
+        # Con un ciclo en curso no se cambian las alturas ni la IP
+        self.assertEqual(c.put("/api/configuracion", json={"z_recoger": -780}).status_code, 409)
+        self.assertEqual(c.put("/api/robot/conexion", json={"ip": "1.2.3.4"}).status_code, 409)
         t = time.monotonic()
         self.assertTrue(c.get("/api/estado").get_json()["ciclo"]["estado"] == "en_curso")
         self.assertEqual(c.post("/api/parar").status_code, 200)

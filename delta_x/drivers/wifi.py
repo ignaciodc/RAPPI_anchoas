@@ -56,7 +56,7 @@ class DriverWifi(Driver):
         if self._comprobar:
             try:
                 self._enviar_bytes("IsDelta")
-                if not self._esperar(lambda linea: "yesdelta" in linea.lower(), 5.0):
+                if not self._esperar(lambda linea: "yesdelta" in linea.lower(), min(5.0, self._timeout_s)):
                     raise ErrorComunicacion(
                         f"{self._host}:{self._puerto} no contestó 'YesDelta': no parece un Delta X"
                     )
@@ -157,6 +157,27 @@ class DriverWifi(Driver):
         except OSError as exc:
             raise ErrorComunicacion(f"Fallo de comunicación WiFi: {exc}") from exc
         raise ErrorComunicacion(f"Tiempo agotado ({self._timeout_s:g} s) esperando respuesta a '{comando}'")
+
+    def destino(self) -> dict:
+        return {"tipo": "wifi", "ip": self._host, "puerto": self._puerto}
+
+    def cambiar_destino(self, host: str, puerto: int) -> None:
+        """Cierra la conexión y abre otra con el robot en `host:puerto` (comprobando `YesDelta`).
+
+        Si no se puede, vuelve a conectar con el destino anterior y lanza ErrorComunicacion.
+        """
+        anterior = (self._host, self._puerto)
+        self.cerrar()
+        self._host, self._puerto = host, puerto
+        try:
+            self._sock = self._conectar()
+        except ErrorComunicacion as exc:
+            self._host, self._puerto = anterior
+            try:
+                self._sock = self._conectar()
+            except ErrorComunicacion:
+                raise exc from None  # tampoco con el anterior: se informa del fallo nuevo
+            raise ErrorComunicacion(f"{exc}. Se mantiene la conexión con {anterior[0]}:{anterior[1]}") from exc
 
     def enviar_urgente(self, comando: str) -> None:
         # Sin esperar respuesta y sin tomar ningún cerrojo

@@ -22,6 +22,11 @@ def _ruta_pos_ini() -> Path:
     return Path.home() / ".delta_x" / "pos_ini.json"
 
 
+def _ruta_ajustes() -> Path:
+    """Dónde se guardan los ajustes cambiados desde la app (alturas Z e IP del robot)."""
+    return _ruta_pos_ini().with_name("ajustes.json")
+
+
 @dataclass(frozen=True)
 class Config:
     # --- Conexión USB (AJUSTAR) -----------------------------------------------
@@ -92,3 +97,4 @@ class Config:
     # Cámbiala con establecer_pos_ini().
     pos_ini_defecto: tuple[float, float, float] = (0.0, 0.0, -768.0)
     archivo_pos_ini: Path = field(default_factory=_ruta_pos_ini)
+    archivo_ajustes: Path = field(default_factory=_ruta_ajustes)  # alturas Z e IP cambiadas desde la app

@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import threading
 import time
+from dataclasses import replace
 
 from .almacen_pos import AlmacenPosicion, Posicion
 from .config import Config
@@ -63,6 +64,43 @@ class RobotDeltaX:
                 raise ErrorFueraDeRango(
                     f"{nombre}={valor} fuera del rango seguro [{mn}, {mx}]"
                 )
+
+    def actualizar_alturas(self, **alturas: float) -> None:
+        """Cambia z_seguro, z_trabajo, z_recoger y/o z_soltar (en memoria; el servidor las guarda).
+
+        Cada Z debe estar dentro de `limite_z`, y las de recogida y dejada no pueden quedar por
+        encima de la Z segura (el robot subiría en vez de bajar). Si algo falla no se cambia nada.
+        """
+        validas = {"z_seguro", "z_trabajo", "z_recoger", "z_soltar"}
+        if (extra := set(alturas) - validas):
+            raise ErrorRobot(f"Altura desconocida: {', '.join(sorted(extra))}")
+        with self._cerrojo:
+            nueva: Config = replace(self.cfg, **alturas)  # type: ignore[arg-type]
+            zmin, zmax = nueva.limite_z
+            for nombre in sorted(validas):
+                valor = getattr(nueva, nombre)
+                if not zmin <= valor <= zmax:
+                    raise ErrorFueraDeRango(f"{nombre}={valor} fuera del rango seguro [{zmin}, {zmax}]")
+            for nombre in ("z_recoger", "z_soltar"):
+                if getattr(nueva, nombre) > nueva.z_seguro:
+                    raise ErrorFueraDeRango(
+                        f"{nombre}={getattr(nueva, nombre)} está por encima de la Z segura ({nueva.z_seguro})"
+                    )
+            self.cfg = nueva
+
+    def destino(self) -> dict:
+        """Con qué está conectado el robot (tipo, ip, puerto)."""
+        return self._driver.destino()
+
+    def cambiar_conexion(self, host: str, puerto: int) -> None:
+        """Cambia la IP/puerto del robot y reconecta. Falla (ErrorRobot) si el driver no es de red."""
+        with self._cerrojo:
+            try:
+                self._driver.cambiar_destino(host, puerto)
+            except NotImplementedError as exc:
+                raise ErrorRobot("Este robot está conectado por USB: no tiene IP que cambiar") from exc
+            self.cfg = replace(self.cfg, ip_robot=host, puerto_tcp=puerto)
+            self._pos_actual = None
 
     def _comprobar_activo(self) -> None:
         if self._parado:

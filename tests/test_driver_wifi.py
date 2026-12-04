@@ -118,6 +118,40 @@ class TestDriverWifi(unittest.TestCase):
         with self.assertRaisesRegex(ErrorComunicacion, "no parece un Delta X"):
             DriverWifi("127.0.0.1", self.robot.puerto, timeout_s=0.6)
 
+    def test_destino(self):
+        d = self.crear()
+        self.assertEqual(d.destino(), {"tipo": "wifi", "ip": "127.0.0.1", "puerto": self.robot.puerto})
+
+    def test_cambiar_destino_habla_con_el_nuevo_robot(self):
+        otro = RobotFalso()
+        self.addCleanup(otro.cerrar)
+        d = self.crear()
+        d.cambiar_destino("127.0.0.1", otro.puerto)
+        self.assertEqual(d.enviar("G90"), "Ok")
+        self.assertIn("G90", otro.recibido)
+        self.assertNotIn("G90", self.robot.recibido)
+        self.assertEqual(d.destino()["puerto"], otro.puerto)
+
+    def test_cambiar_destino_fallido_mantiene_el_anterior(self):
+        muerto = RobotFalso()
+        p = muerto.puerto
+        muerto.cerrar()
+        d = self.crear()
+        with self.assertRaisesRegex(ErrorComunicacion, "Se mantiene la conexión"):
+            d.cambiar_destino("127.0.0.1", p)
+        self.assertEqual(d.destino()["puerto"], self.robot.puerto)
+        self.assertEqual(d.enviar("G90"), "Ok")  # el robot anterior sigue funcionando
+
+    def test_cambiar_destino_a_algo_que_no_es_delta(self):
+        web = RobotFalso({"IsDelta": b"HTTP/1.1 400 Bad Request\r\n"})
+        self.addCleanup(web.cerrar)
+        d = self.crear()
+        d._timeout_s = 0.6  # el saludo falla antes
+        with self.assertRaisesRegex(ErrorComunicacion, "no parece un Delta X"):
+            d.cambiar_destino("127.0.0.1", web.puerto)
+        d._timeout_s = 2.0
+        self.assertEqual(d.enviar("G90"), "Ok")
+
     def test_reconectar(self):
         d = self.crear()
         d.reconectar(espera_s=0, intentos=2, pausa_reintento_s=0)

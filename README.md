@@ -179,6 +179,8 @@ Usa la API solo en una red de confianza: no hay cifrado.
 |---|---|
 | `GET /api/salud` | El servidor responde (sin token) |
 | `GET /api/configuracion` | Límites, alturas y valores por defecto del ciclo |
+| `PUT /api/configuracion` | Cambia `z_seguro`, `z_trabajo`, `z_recoger`, `z_soltar` (se validan y se guardan en `ajustes.json`) |
+| `PUT /api/robot/conexion` | `{"ip":..,"puerto":..}`: cambia la IP del robot (solo WiFi; se guarda) |
 | `GET /api/estado` | Parado, vacío, posición, `pos_ini` y progreso del ciclo (no habla con el robot) |
 | `GET /api/posicion` | Posición real con `G93` (409 si el robot está ocupado) |
 | `POST /api/mover` | `{"x":..,"y":..,"z":..}` (z opcional) |

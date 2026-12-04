@@ -22,6 +22,7 @@ Thumbs.db
 
 # Datos locales: la posición inicial es de CADA instalación (se crea con establecer_pos_ini())
 pos_ini.json
+ajustes.json
 
 # Copia antigua anidada del proyecto (rappi_delta_x/rappi_delta_x). Bórrala; mientras tanto no se sube.
 /rappi_delta_x/

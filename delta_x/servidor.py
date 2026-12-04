@@ -3,7 +3,9 @@
 Todas las respuestas son JSON:  {"ok": true, ...}  o  {"ok": false, "error": "...", "codigo": "..."}
 
     GET  /api/salud                 comprobar que el servidor responde (sin token)
-    GET  /api/configuracion         límites, alturas y valores por defecto del ciclo
+    GET  /api/configuracion         límites, alturas Z, conexión con el robot y valores por defecto del ciclo
+    PUT  /api/configuracion         {"z_seguro","z_trabajo","z_recoger","z_soltar"} (cualquiera de ellas)
+    PUT  /api/robot/conexion        {"ip":"192.168.101.112","puerto":12345} cambia la IP del robot y reconecta
     GET  /api/estado                estado del robot y del ciclo (sondeo rápido, no habla con el robot)
     GET  /api/posicion              posición real del robot (G93); 409 si está ocupado
     POST /api/mover                 {"x":..,"y":..,"z":..(opcional)}
@@ -28,13 +30,16 @@ Seguridad: si se define un token, todas las rutas lo exigen en la cabecera `X-To
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import math
+import re
 import threading
 from typing import Any
 
 from flask import Flask, jsonify, request
 
 from . import __version__
+from .ajustes import AlmacenAjustes
 from .ciclo import ciclo_anchoas, puntos_del_ciclo
 from .errores import ErrorComunicacion, ErrorFueraDeRango, ErrorParadaActiva, ErrorRobot
 from .robot import RobotDeltaX
@@ -103,6 +108,24 @@ def _punto(datos: dict, clave: str) -> tuple[float, float]:
     return _numero(sub, "x"), _numero(sub, "y")  # type: ignore[return-value]
 
 
+_NOMBRE_HOST = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+
+
+def _host(datos: dict, clave: str) -> str:
+    """IP (v4/v6) o nombre de equipo válido; nada de URLs, espacios ni caracteres raros."""
+    valor = datos.get(clave)
+    if not isinstance(valor, str) or not valor.strip():
+        raise ErrorPeticion(f"Falta '{clave}'")
+    valor = valor.strip()
+    try:
+        return str(ipaddress.ip_address(valor))
+    except ValueError:
+        pass
+    if re.fullmatch(r"[0-9.]+", valor) or not _NOMBRE_HOST.match(valor):
+        raise ErrorPeticion(f"'{clave}' no es una IP ni un nombre de equipo válido")
+    return valor
+
+
 def _json(datos: dict | None = None, codigo: int = 200):
     cuerpo: dict[str, Any] = {"ok": True}
     if datos:
@@ -118,11 +141,16 @@ def _pos(p: tuple[float, ...] | None) -> dict[str, float] | None:
     return None if p is None else {"x": p[0], "y": p[1], "z": p[2]}
 
 
-def crear_app(robot: RobotDeltaX, token: str | None = None) -> Flask:
+def crear_app(
+    robot: RobotDeltaX,
+    token: str | None = None,
+    almacen: AlmacenAjustes | None = None,
+) -> Flask:
+    """`almacen`: dónde guardar los ajustes cambiados desde la app (por defecto, `cfg.archivo_ajustes`)."""
     app = Flask(__name__)
     app.json.ensure_ascii = False  # type: ignore[attr-defined]  # tildes legibles
     ciclo = EstadoCiclo()
-    cfg = robot.cfg
+    almacen = almacen or AlmacenAjustes(robot.cfg.archivo_ajustes)
 
     # ----- seguridad y errores -------------------------------------------------------
     @app.before_request
@@ -182,28 +210,60 @@ def crear_app(robot: RobotDeltaX, token: str | None = None) -> Flask:
     def salud():
         return _json({"version": __version__})
 
+    def _configuracion() -> dict:
+        cfg = robot.cfg  # se relee en cada petición: las alturas pueden cambiar desde la app
+        destino = robot.destino()
+        return {
+            "limites": {
+                "x": list(cfg.limite_x),
+                "y": list(cfg.limite_y),
+                "z": list(cfg.limite_z),
+            },
+            "z_seguro": cfg.z_seguro,
+            "z_trabajo": cfg.z_trabajo,
+            "velocidad": cfg.velocidad,
+            "robot": {**destino, "editable": destino.get("tipo") in ("wifi", "simulado")},
+            "ciclo": {
+                "recoger": {"x": cfg.pos_recoger[0], "y": cfg.pos_recoger[1]},
+                "soltar": {"x": cfg.pos_soltar[0], "y": cfg.pos_soltar[1]},
+                "cantidad": cfg.cantidad,
+                "paso_x": cfg.paso_x,
+                "z_recoger": cfg.z_recoger,
+                "z_soltar": cfg.z_soltar,
+            },
+        }
+
     @app.get("/api/configuracion")
     def configuracion():
-        return _json(
-            {
-                "limites": {
-                    "x": list(cfg.limite_x),
-                    "y": list(cfg.limite_y),
-                    "z": list(cfg.limite_z),
-                },
-                "z_seguro": cfg.z_seguro,
-                "z_trabajo": cfg.z_trabajo,
-                "velocidad": cfg.velocidad,
-                "ciclo": {
-                    "recoger": {"x": cfg.pos_recoger[0], "y": cfg.pos_recoger[1]},
-                    "soltar": {"x": cfg.pos_soltar[0], "y": cfg.pos_soltar[1]},
-                    "cantidad": cfg.cantidad,
-                    "paso_x": cfg.paso_x,
-                    "z_recoger": cfg.z_recoger,
-                    "z_soltar": cfg.z_soltar,
-                },
-            }
-        )
+        return _json(_configuracion())
+
+    @app.put("/api/configuracion")
+    def cambiar_configuracion():
+        datos = _cuerpo()
+        alturas = {
+            clave: valor
+            for clave in ("z_seguro", "z_trabajo", "z_recoger", "z_soltar")
+            if (valor := _numero(datos, clave, False)) is not None
+        }
+        if not alturas:
+            raise ErrorPeticion("Indica al menos una de: z_seguro, z_trabajo, z_recoger, z_soltar")
+        _sin_ciclo()
+        robot.actualizar_alturas(**alturas)  # valida todo antes de cambiar nada
+        almacen.actualizar(**alturas)
+        return _json(_configuracion())
+
+    @app.put("/api/robot/conexion")
+    def cambiar_conexion():
+        datos = _cuerpo()
+        host = _host(datos, "ip")
+        puerto_f = _numero(datos, "puerto", False)
+        puerto = robot.cfg.puerto_tcp if puerto_f is None else puerto_f
+        if puerto != int(puerto) or not 1 <= puerto <= 65535:
+            raise ErrorPeticion("'puerto' debe ser un entero entre 1 y 65535")
+        _sin_ciclo()
+        robot.cambiar_conexion(host, int(puerto))
+        almacen.actualizar(ip_robot=host, puerto_tcp=int(puerto))
+        return _json(_configuracion())
 
     @app.get("/api/estado")
     def estado():

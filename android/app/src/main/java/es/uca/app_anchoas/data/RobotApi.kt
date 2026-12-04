@@ -26,18 +26,27 @@ class RobotApi(servidor: String, private val token: String) {
         )
     }
 
-    suspend fun configuracion(): Configuracion = leer("/configuracion") { o ->
+    suspend fun configuracion(): Configuracion = leer("/configuracion") { o -> parsearConfiguracion(o) }
+
+    private fun parsearConfiguracion(o: JSONObject): Configuracion {
         val lim = o.getJSONObject("limites")
         val c = o.getJSONObject("ciclo")
         val rec = c.getJSONObject("recoger")
         val sol = c.getJSONObject("soltar")
-        Configuracion(
+        val r = o.getJSONObject("robot")
+        return Configuracion(
             limX = lim.rango("x"),
             limY = lim.rango("y"),
             limZ = lim.rango("z"),
             zSeguro = o.getDouble("z_seguro"),
             zTrabajo = o.getDouble("z_trabajo"),
             velocidad = o.getDouble("velocidad"),
+            robot = ConexionRobot(
+                tipo = r.optString("tipo", "desconocido"),
+                ip = r.optString("ip", ""),
+                puerto = r.optInt("puerto", 0),
+                editable = r.optBoolean("editable", false),
+            ),
             ciclo = DatosCiclo(
                 recogerX = rec.getDouble("x"),
                 recogerY = rec.getDouble("y"),
@@ -98,6 +107,21 @@ class RobotApi(servidor: String, private val token: String) {
             .put("z_recoger", d.zRecoger)
             .put("z_soltar", d.zSoltar)
         llamar("POST", "/ciclo", cuerpo)
+    }
+
+    /** Cambia las alturas Z. El servidor valida el rango y las guarda (sobreviven a un reinicio). */
+    suspend fun fijarAlturas(zSeguro: Double, zTrabajo: Double, zRecoger: Double, zSoltar: Double) {
+        val cuerpo = JSONObject()
+            .put("z_seguro", zSeguro)
+            .put("z_trabajo", zTrabajo)
+            .put("z_recoger", zRecoger)
+            .put("z_soltar", zSoltar)
+        llamar("PUT", "/configuracion", cuerpo)
+    }
+
+    /** Cambia la IP/puerto con los que el SERVIDOR habla con el robot (no la dirección del servidor). */
+    suspend fun cambiarConexion(ip: String, puerto: Int) {
+        llamar("PUT", "/robot/conexion", JSONObject().put("ip", ip).put("puerto", puerto), lecturaMs = 45_000)
     }
 
     /** Parada inmediata. Tiempos cortos: si el servidor no responde, hay que saberlo ya. */

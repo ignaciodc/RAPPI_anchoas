@@ -25,3 +25,14 @@ sin robot para probar la interfaz).
 - Si pierde la conexión, la app avisa de que **PARAR TODO no funcionará**: usa el interruptor físico.
 - Sondea el estado cada segundo mientras está en primer plano; la pantalla no se apaga.
 - Pruebas de las funciones de formato: `./gradlew test` (`FormatoTest`).
+
+## Pantallas
+- **Control**: estado, mover a (x,y), succionar/soltar, posición inicial (ver, fijar, ir).
+- **Ciclo**: ciclo de anchoas con progreso y cancelar.
+- **Ajustes**: alturas Z (segura, trabajo, recoger, soltar), IP y puerto del robot (la que usa el servidor) y
+  dirección/token del servidor. Z e IP se guardan en el servidor (`ajustes.json`).
+- **Registro**: últimos avisos y eventos.
+En tablet (≥ 720 dp) la navegación es lateral y el contenido va a dos columnas; en móvil, barra inferior.
+PARAR TODO está siempre visible.
+
+> El código Kotlin no se ha compilado todavía: si Android Studio da errores, pásamelos y los corrijo.

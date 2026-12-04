@@ -34,6 +34,14 @@ data class DatosCiclo(
     val zSoltar: Double,
 )
 
+/** Con qué está conectado el servidor: tipo = wifi | usb | simulado. `editable`: se puede cambiar la IP. */
+data class ConexionRobot(
+    val tipo: String,
+    val ip: String,
+    val puerto: Int,
+    val editable: Boolean,
+)
+
 data class Configuracion(
     val limX: Rango,
     val limY: Rango,
@@ -41,6 +49,7 @@ data class Configuracion(
     val zSeguro: Double,
     val zTrabajo: Double,
     val velocidad: Double,
+    val robot: ConexionRobot,
     val ciclo: DatosCiclo,
 )
 

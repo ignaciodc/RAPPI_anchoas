@@ -124,6 +124,9 @@ class DriverSerie(Driver):
             raise ErrorComunicacion(f"Fallo de comunicación USB: {exc}") from exc
         raise ErrorComunicacion(f"Tiempo agotado ({self._timeout_s:g} s) esperando respuesta a '{comando}'")
 
+    def destino(self) -> dict:
+        return {"tipo": "usb", "puerto": self._puerto}
+
     def enviar_urgente(self, comando: str) -> None:
         # No espera respuesta ni toma ningún cerrojo
         self._ser.write((comando.strip() + "\n").encode("ascii"))

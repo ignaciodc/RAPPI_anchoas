@@ -5,6 +5,9 @@
     python servidor.py --real --puerto COM4              # robot real por USB
     python servidor.py --wifi --token MI_CLAVE           # exige la cabecera X-Token en la API
 
+La IP del robot y las alturas Z se pueden cambiar desde la app: se guardan en `ajustes.json` y se
+usan en los siguientes arranques (salvo que pongas --ip, que manda solo en ese arranque).
+
 Escucha en todas las interfaces (0.0.0.0) para que la tablet pueda conectarse: la URL de la API es
 http://<IP de este equipo>:5000/api/... Úsalo solo en una red de confianza. El token también puede
 darse con la variable de entorno RAPPI_TOKEN. No se mueve nada hasta que la app lo pida.
@@ -15,6 +18,7 @@ import argparse
 import os
 from dataclasses import replace
 
+from delta_x.ajustes import AlmacenAjustes, aplicar_ajustes
 from delta_x import Config, Driver, DriverSerie, DriverSimulado, DriverWifi, ErrorComunicacion, RobotDeltaX
 from delta_x.servidor import crear_app
 
@@ -35,6 +39,12 @@ def leer_argumentos() -> argparse.Namespace:
 def main() -> None:
     args = leer_argumentos()
     cfg = Config()
+    # Ajustes cambiados desde la app (IP del robot y alturas Z): sobreviven a un reinicio.
+    # Un --ip escrito aquí manda sobre el guardado solo en este arranque.
+    almacen = AlmacenAjustes(cfg.archivo_ajustes)
+    cfg, avisos = aplicar_ajustes(cfg, almacen.cargar())
+    for aviso in avisos:
+        print(f"AVISO: {aviso}")
     if args.puerto:
         cfg = replace(cfg, puerto_serie=args.puerto)
     if args.ip:
@@ -54,7 +64,7 @@ def main() -> None:
 
     robot = RobotDeltaX(driver, cfg)
     robot.inicializar()
-    app = crear_app(robot, args.token)
+    app = crear_app(robot, args.token, almacen)
     print(f"API en http://{args.host}:{args.port}/api/salud   (token: {'sí' if args.token else 'NO'})")
     try:
         # threaded: /api/parar y /api/estado deben responder mientras un movimiento está en curso

@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.7.0
+- **Alturas Z e IP del robot desde la app:** `PUT /api/configuracion` y `PUT /api/robot/conexion`; se validan
+  (límites de `config.py`, z_recoger/z_soltar <= z_seguro, IP/host válidos), se rechazan (409) con un ciclo en curso
+  y se guardan en `ajustes.json` (ignorado por git) para el próximo arranque. Si la nueva IP no responde,
+  se mantiene la conexión anterior. `GET /api/configuracion` incluye el bloque `robot`.
+- **App Android reorganizada en pantallas:** Control, Ciclo, Ajustes (Z, IP del robot, servidor/token) y Registro;
+  barra lateral en tablet, inferior en móvil; PARAR TODO siempre visible.
+- El código Kotlin aún no se ha compilado en Android Studio.
+
 ## 0.6.0
 - **API HTTP (Flask)** para la app Android: `delta_x/servidor.py` + `servidor.py` (arranque). Endpoints: estado,
   posición real (G93), mover, succionar, soltar, pos_ini (ver/fijar/ir), homing, parar, rearmar, ciclo con
