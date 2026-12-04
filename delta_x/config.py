@@ -30,6 +30,9 @@ class Config:
     baudios: int = 115200
     timeout_s: float = 30.0          # tiempo máximo esperando respuesta del robot
     espera_arranque_s: float = 2.0   # pausa tras abrir el puerto (la placa se reinicia)
+    # Conexión por red (comprobado: el Delta X 2 acepta G-code por TCP en el puerto 12345)
+    ip_robot: str = "192.168.101.112"  # AJUSTAR: IP del robot en tu red
+    puerto_tcp: int = 12345
 
     # --- Comandos del firmware ----------------------------------------------------
     # Este firmware NO es Marlin: M42, M400, M112, M114, M115 no existen.

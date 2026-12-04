@@ -1,8 +1,14 @@
 # Cambios
 
-## Sin publicar
-- Nuevo `diagnostico_wifi.py`: busca el puerto TCP del WiFi del robot, prueba `IsDelta` y abre un terminal TCP.
-- README: sección WiFi con lo que documenta (y no documenta) el fabricante.
+## 0.5.0
+- **Comunicación por WiFi/red comprobada:** el Delta X 2 acepta G-code por **TCP, puerto 12345** (con el
+  robot en `192.168.101.112`, detrás de una Raspberry Pi): `IsDelta` -> `YesDelta`, `G93` y `Ok` como por USB.
+- Nuevo `DriverWifi` (`delta_x/drivers/wifi.py`): lee por líneas y descarta las líneas vacías que el robot
+  manda de más, tira lo pendiente antes de cada envío, falla al instante con `Unknown:Gcode!` y reconecta.
+- `main.py`: nuevas opciones `--wifi` y `--ip` (la IP por defecto sale de `config.py`).
+- `config.py`: `ip_robot` y `puerto_tcp`.
+- Nuevo `diagnostico_wifi.py` (escáner de puertos con `--todos`, prueba `IsDelta` y terminal TCP).
+- 74 pruebas, con un robot falso por TCP.
 
 ## 0.4.1
 - **Corrección:** Ctrl+C en la pregunta «¿Empezar? (s/n)» enviaba `Emergency:Stop` al robot aunque no se

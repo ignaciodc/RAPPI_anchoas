@@ -1,7 +1,7 @@
 # RAPPI – Robot Delta X
 
 API en Python (orientada a objetos) para controlar un robot **Delta X** conectado por
-**USB**, con una ventosa en el efector final: coge anchoas en una posición y las suelta en otra.
+**USB** o por **WiFi/red (TCP)**, con una ventosa en el efector final: coge anchoas en una posición y las suelta en otra.
 
 > **Seguridad.** Este código mueve un robot de verdad. Probado con un **Delta X 2** por USB.
 > Los límites de X/Y/Z y las alturas de `delta_x/config.py` son valores de **ejemplo**: ponlos
@@ -29,6 +29,7 @@ rappi_delta_x/
 │   └── drivers/
 │       ├── base.py          # interfaz Driver
 │       ├── simulado.py      # DriverSimulado (sin hardware)
+│       ├── wifi.py          # DriverWifi (G-code por TCP, puerto 12345)
 │       └── serie.py         # DriverSerie (G-code por USB / puerto serie)
 ├── tests/                   # pruebas (no necesitan el robot)
 └── .github/workflows/       # pruebas automáticas en GitHub
@@ -135,18 +136,26 @@ tarda (cuidado: los comandos de movimiento mueven el robot de verdad).
 - **Linux:** `ls /dev/ttyACM* /dev/ttyUSB*` (puede hacer falta `sudo usermod -aG dialout $USER`).
 - **macOS:** `ls /dev/tty.usbmodem*`.
 
-## WiFi (en preparación)
+## WiFi / red
 
-El proyecto pasará a ser una API HTTP para una app Android; el robot se conectará por **WiFi**.
-Lo que dice la documentación oficial del Delta X 2: el robot tiene WiFi y acepta G-code «por TCP/IP»,
-y crea su propio punto de acceso; con `http://deltax.com` se le da la WiFi de tu red y luego se entra por
-su IP local (web en el puerto 3000 por defecto). **El puerto TCP del G-code no está documentado.**
-Para averiguarlo en tu robot:
+Comprobado en un Delta X 2: el robot acepta G-code por **TCP en el puerto 12345** (el puerto 3000 es
+solo la web de DeltaXStudio). Habla el mismo protocolo que por USB (`IsDelta` -> `YesDelta`, `Ok` al
+terminar cada comando), pero con una línea vacía de más en cada respuesta, que `DriverWifi` descarta.
 
 ```
-python diagnostico_wifi.py 192.168.1.50            # busca puertos abiertos y prueba IsDelta -> YesDelta
-python diagnostico_wifi.py 192.168.1.50 --puerto N # terminal TCP para probar G-code a mano
+python main.py --wifi --ip 192.168.101.112 --homing      # ciclo por WiFi (pide confirmación)
+python diagnostico_wifi.py 192.168.101.112 --todos        # encuentra el puerto TCP de G-code
+python diagnostico_wifi.py 192.168.101.112 --puerto 12345 # terminal TCP para probar a mano
 ```
+
+```python
+from delta_x import Config, DriverWifi, RobotDeltaX
+cfg = Config()
+robot = RobotDeltaX(DriverWifi(cfg.ip_robot, cfg.puerto_tcp, cfg.timeout_s), cfg)
+```
+
+La IP del robot se pone en `delta_x/config.py` (`ip_robot`). Si está detrás de otra máquina (por ejemplo
+una Raspberry Pi), ejecuta el programa en esa máquina o desde un PC que vea la IP del robot.
 
 ## Antes de usar el robot real
 

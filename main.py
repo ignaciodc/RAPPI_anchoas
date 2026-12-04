@@ -1,7 +1,8 @@
 """Ciclo de recogida y dejada de anchoas con el robot Delta X.
 
     python main.py                         # simulación (no necesita robot)
-    python main.py --real --homing         # robot real: homing y ciclo (pide confirmación)
+    python main.py --real --homing         # robot real por USB: homing y ciclo (pide confirmación)
+    python main.py --wifi --ip 192.168.101.112 --homing   # robot real por WiFi/red (TCP)
 
 Con tus valores (ejemplo):
     python main.py --real --homing --recoger 40 -20 --soltar -60 30 \\
@@ -15,13 +16,15 @@ from __future__ import annotations
 import argparse
 from dataclasses import replace
 
-from delta_x import Config, DriverSerie, DriverSimulado, ErrorComunicacion, RobotDeltaX
+from delta_x import Config, Driver, DriverSerie, DriverSimulado, DriverWifi, ErrorComunicacion, RobotDeltaX
 from delta_x.ciclo import ciclo_anchoas, puntos_del_ciclo
 
 
 def leer_argumentos() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Ciclo de recogida y dejada de anchoas (Delta X)")
     p.add_argument("--real", action="store_true", help="usar el robot real por USB")
+    p.add_argument("--wifi", action="store_true", help="usar el robot real por WiFi/red (TCP)")
+    p.add_argument("--ip", help="IP del robot para --wifi (por defecto, la de config.py)")
     p.add_argument("--puerto", help="puerto USB/serie (por ejemplo COM5 o /dev/ttyACM0)")
     p.add_argument("--debug", action="store_true", help="mostrar lo enviado (>>) y recibido (<<)")
     p.add_argument("--homing", action="store_true", help="hacer homing (G28) antes del ciclo: ¡el robot se mueve!")
@@ -73,13 +76,20 @@ def main() -> None:
     cfg = Config()
     if args.puerto:
         cfg = replace(cfg, puerto_serie=args.puerto)
+    if args.ip:
+        cfg = replace(cfg, ip_robot=args.ip)
+    real = args.real or args.wifi
 
     try:
-        driver = (
-            DriverSerie(cfg.puerto_serie, cfg.baudios, cfg.timeout_s, cfg.espera_arranque_s, verboso=args.debug)
-            if args.real
-            else DriverSimulado()
-        )
+        driver: Driver
+        if args.wifi:
+            driver = DriverWifi(cfg.ip_robot, cfg.puerto_tcp, cfg.timeout_s, verboso=args.debug)
+        elif args.real:
+            driver = DriverSerie(
+                cfg.puerto_serie, cfg.baudios, cfg.timeout_s, cfg.espera_arranque_s, verboso=args.debug
+            )
+        else:
+            driver = DriverSimulado()
     except ErrorComunicacion as exc:
         raise SystemExit(f"No se pudo conectar con el robot: {exc}") from exc
     robot = RobotDeltaX(driver, cfg)
@@ -90,7 +100,7 @@ def main() -> None:
         for punto in puntos_del_ciclo(robot, recoger, soltar, cantidad, paso_x, z_rec, z_sol):
             robot.validar_posicion(*punto)
 
-        if args.real and not args.si and not confirmar():
+        if real and not args.si and not confirmar():
             print("Cancelado. No se movió nada.")
             return
 

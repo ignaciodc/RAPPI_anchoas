@@ -27,6 +27,7 @@ class TestMain(unittest.TestCase):
         for parche in (
             patch("main.Config", new=lambda: cfg),
             patch("main.DriverSerie", new=lambda *a, **k: self.sim),
+            patch("main.DriverWifi", new=lambda *a, **k: self.sim),
             patch("delta_x.robot.time.sleep"),
         ):
             parche.start()
@@ -103,6 +104,16 @@ class TestMain(unittest.TestCase):
             codigo, _ = self.ejecutar("--real", "--si")
         self.assertIn("No se pudo conectar", str(codigo))
         self.assertIn("sin puerto", str(codigo))
+
+    def test_wifi_usa_el_driver_de_red_y_pide_confirmacion(self):
+        _, salida = self.ejecutar("--wifi", "--ip", "192.168.101.112", *ARGS_CICLO, entrada=["n"])
+        self.assertIn("Cancelado", salida)
+        self.assertEqual(self.sim.comandos, [])
+
+    def test_wifi_ejecuta_el_ciclo(self):
+        _, salida = self.ejecutar("--wifi", "--si", *ARGS_CICLO)
+        self.assertIn("Ciclo terminado", salida)
+        self.assertIn("M03 D7", self.sim.comandos)
 
     def test_simulacion_sin_real_no_pregunta(self):
         with patch("builtins.input", side_effect=AssertionError("no debe preguntar")):
