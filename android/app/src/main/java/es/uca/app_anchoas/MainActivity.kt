@@ -6,7 +6,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import es.uca.app_anchoas.ui.PantallaControl
+import es.uca.app_anchoas.ui.PantallaInicio
 import es.uca.app_anchoas.ui.RobotViewModel
 import es.uca.app_anchoas.ui.theme.App_anchoasTheme
 
@@ -20,7 +25,12 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             App_anchoasTheme {
-                PantallaControl(vm)
+                var mostrarInicio by rememberSaveable { mutableStateOf(true) }
+                if (mostrarInicio) {
+                    PantallaInicio(alTerminar = { mostrarInicio = false })
+                } else {
+                    PantallaControl(vm)
+                }
             }
         }
     }

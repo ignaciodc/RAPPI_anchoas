@@ -36,3 +36,8 @@ En tablet (≥ 720 dp) la navegación es lateral y el contenido va a dos columna
 PARAR TODO está siempre visible.
 
 > El código Kotlin no se ha compilado todavía: si Android Studio da errores, pásamelos y los corrijo.
+
+## Imagen
+- Logo de la empresa: `logo-casa-santona.svg` (en la app, `res/drawable-nodpi/logo_casa_santona.png`), en la cabecera de todas las pantallas y en la de arranque.
+- Icono de la app: `icono-app.svg` (objetivo de cámara + Delta X + anchoa). Icono adaptable con versión monocroma para iconos temáticos.
+- Pantalla de arranque: `ui/PantallaInicio.kt` (1,8 s).

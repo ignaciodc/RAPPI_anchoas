@@ -1,6 +1,7 @@
 # Cambios
 
 ## 0.7.0
+- **Imagen:** logo de Casa Santoña en la cabecera, icono propio de la app y pantalla de arranque.
 - **Alturas Z e IP del robot desde la app:** `PUT /api/configuracion` y `PUT /api/robot/conexion`; se validan
   (límites de `config.py`, z_recoger/z_soltar <= z_seguro, IP/host válidos), se rechazan (409) con un ciclo en curso
   y se guardan en `ajustes.json` (ignorado por git) para el próximo arranque. Si la nueva IP no responde,
