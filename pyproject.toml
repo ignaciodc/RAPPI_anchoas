@@ -12,7 +12,8 @@ dependencies = ["pyserial>=3.5"]
 keywords = ["delta x", "robot", "g-code", "pyserial"]
 
 [project.optional-dependencies]
-dev = ["ruff"]
+servidor = ["flask>=3.0"]
+dev = ["ruff", "flask>=3.0"]
 
 [tool.setuptools]
 packages = ["delta_x", "delta_x.drivers"]

@@ -1,0 +1,27 @@
+# App Android – RAPPI Anchoas
+
+App en **Kotlin + Jetpack Compose** (Material 3) para controlar el robot Delta X 2 desde una tablet o un
+móvil. No habla con el robot directamente: usa la API HTTP del servidor Python (`servidor.py`, en la
+raíz del repositorio), que corre en la Raspberry Pi.
+
+## Funciones
+Ir a posición (X, Y, Z opcional) · succionar · dejar de succionar · ir a la posición inicial · establecer
+y mostrar la posición inicial · homing · rearmar tras una parada · leer la posición real (G93) ·
+ciclo de anchoas con progreso · **PARAR TODO** (botón siempre visible).
+
+## Puesta en marcha
+1. En la Pi: `python servidor.py --wifi --ip 192.168.101.112` (opcional: `--token CLAVE`).
+2. Conecta la tablet a la WiFi de la Pi (red `192.168.102.x`).
+3. Abre el proyecto `android/` con Android Studio y ejecútalo en la tablet.
+4. En **Ajustes** de la app pon la dirección del servidor (por defecto `http://192.168.102.2:5000`) y el
+   token si lo has activado.
+
+Con el emulador de Android Studio, el PC anfitrión es `http://10.0.2.2:5000` (arranca `python servidor.py`
+sin robot para probar la interfaz).
+
+## Notas
+- La app permite HTTP sin cifrar (`usesCleartextTraffic`), porque la API va por una red local de confianza.
+- Diseño responsive: a partir de 720 dp de ancho (tablet) usa dos columnas; en móvil, una.
+- Si pierde la conexión, la app avisa de que **PARAR TODO no funcionará**: usa el interruptor físico.
+- Sondea el estado cada segundo mientras está en primer plano; la pantalla no se apaga.
+- Pruebas de las funciones de formato: `./gradlew test` (`FormatoTest`).

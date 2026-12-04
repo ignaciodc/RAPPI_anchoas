@@ -11,6 +11,8 @@ Para cada anchoa de la fila:
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from .robot import RobotDeltaX
 
 Punto = tuple[float, float, float]
@@ -44,8 +46,12 @@ def ciclo_anchoas(
     paso_x: float | None = None,
     z_recoger: float | None = None,
     z_soltar: float | None = None,
+    progreso: Callable[[int, int], None] | None = None,
 ) -> None:
-    """Mueve `cantidad` anchoas de la fila a `soltar`. Lo que no se indique sale de Config."""
+    """Mueve `cantidad` anchoas de la fila a `soltar`. Lo que no se indique sale de Config.
+
+    `progreso(hechas, total)` se llama al empezar y al terminar cada anchoa.
+    """
     cfg = robot.cfg
     recoger = cfg.pos_recoger if recoger is None else recoger
     soltar = cfg.pos_soltar if soltar is None else soltar
@@ -61,6 +67,8 @@ def ciclo_anchoas(
 
     zs = cfg.z_seguro
     dx, dy = soltar
+    if progreso:
+        progreso(0, cantidad)
     for i in range(cantidad):
         x = recoger[0] + i * paso_x
         y = recoger[1]
@@ -74,3 +82,5 @@ def ciclo_anchoas(
         robot.ir_a_posicion(dx, dy, z=z_soltar)
         robot.dejar_de_succionar()
         robot.ir_a_posicion(dx, dy, z=zs)
+        if progreso:
+            progreso(i + 1, cantidad)

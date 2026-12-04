@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.6.0
+- **API HTTP (Flask)** para la app Android: `delta_x/servidor.py` + `servidor.py` (arranque). Endpoints: estado,
+  posición real (G93), mover, succionar, soltar, pos_ini (ver/fijar/ir), homing, parar, rearmar, ciclo con
+  progreso y configuración. `/api/parar` no espera a ninguna otra orden y no pide token; el estado no habla con
+  el robot (se puede sondear sin interferir). Las órdenes manuales se rechazan (409) con un ciclo en curso.
+- Token opcional (`--token` o `RAPPI_TOKEN`, cabecera `X-Token`).
+- `ciclo_anchoas` acepta un callback de progreso; `RobotDeltaX.leer_posicion()` (G93) y `pos_ini`;
+  los drivers tienen `consultar()` para comandos que responden sin `Ok` (G93).
+- **App Android** (Kotlin + Jetpack Compose) en `android/`: todas las funciones de la API, 2 columnas en
+  tablet y 1 en móvil, botón PARAR TODO siempre visible, ajustes de servidor y token.
+- 94 pruebas (servidor con robot simulado, parada en pleno ciclo, token, rangos).
+
 ## 0.5.0
 - **Comunicación por WiFi/red comprobada:** el Delta X 2 acepta G-code por **TCP, puerto 12345** (con el
   robot en `192.168.101.112`, detrás de una Raspberry Pi): `IsDelta` -> `YesDelta`, `G93` y `Ok` como por USB.

@@ -139,6 +139,25 @@ class DriverWifi(Driver):
             f"Tiempo agotado ({self._timeout_s:g} s) esperando 'Ok' tras '{comando}'. {detalle}"
         )
 
+    def consultar(self, comando: str) -> str:
+        """Como `enviar`, pero devuelve la primera línea de datos (G93 no responde 'Ok')."""
+        limite = time.monotonic() + self._timeout_s
+        try:
+            self._descartar_pendiente()
+            self._enviar_bytes(comando)
+            while (linea := self._leer_linea(limite)) is not None:
+                if self.verboso:
+                    print(f"[WIFI] << {linea}")
+                minusculas = linea.lower()
+                if minusculas.startswith(("unknown", "error")):
+                    raise ErrorComunicacion(f"El robot respondió a '{comando}': {linea}")
+                if minusculas.startswith("ok"):
+                    continue
+                return linea
+        except OSError as exc:
+            raise ErrorComunicacion(f"Fallo de comunicación WiFi: {exc}") from exc
+        raise ErrorComunicacion(f"Tiempo agotado ({self._timeout_s:g} s) esperando respuesta a '{comando}'")
+
     def enviar_urgente(self, comando: str) -> None:
         # Sin esperar respuesta y sin tomar ningún cerrojo
         self._enviar_bytes(comando)

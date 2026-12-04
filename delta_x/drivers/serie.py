@@ -104,6 +104,26 @@ class DriverSerie(Driver):
             f"Tiempo agotado ({self._timeout_s:g} s) esperando 'ok' tras '{comando}'. {detalle}"
         )
 
+    def consultar(self, comando: str) -> str:
+        """Como `enviar`, pero devuelve la primera línea de datos (G93 no responde 'Ok')."""
+        limite = time.monotonic() + self._timeout_s
+        try:
+            self._ser.reset_input_buffer()
+            self._ser.write((comando.strip() + "\n").encode("ascii"))
+            while time.monotonic() < limite:
+                linea = self._ser.readline().decode("ascii", errors="replace").strip()
+                if not linea:
+                    continue
+                minusculas = linea.lower()
+                if minusculas.startswith(("unknown", "error")):
+                    raise ErrorComunicacion(f"El robot respondió a '{comando}': {linea}")
+                if minusculas.startswith("ok"):
+                    continue
+                return linea
+        except OSError as exc:
+            raise ErrorComunicacion(f"Fallo de comunicación USB: {exc}") from exc
+        raise ErrorComunicacion(f"Tiempo agotado ({self._timeout_s:g} s) esperando respuesta a '{comando}'")
+
     def enviar_urgente(self, comando: str) -> None:
         # No espera respuesta ni toma ningún cerrojo
         self._ser.write((comando.strip() + "\n").encode("ascii"))

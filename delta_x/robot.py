@@ -14,7 +14,7 @@ import time
 from .almacen_pos import AlmacenPosicion, Posicion
 from .config import Config
 from .drivers.base import Driver
-from .errores import ErrorFueraDeRango, ErrorParadaActiva
+from .errores import ErrorComunicacion, ErrorFueraDeRango, ErrorParadaActiva, ErrorRobot
 
 
 class RobotDeltaX:
@@ -43,6 +43,10 @@ class RobotDeltaX:
     @property
     def pos_actual(self) -> Posicion | None:
         return self._pos_actual
+
+    @property
+    def pos_ini(self) -> Posicion:
+        return self._pos_ini
 
     @property
     def parado(self) -> bool:
@@ -124,6 +128,25 @@ class RobotDeltaX:
         x, y, z = self._pos_ini
         print(f"pos_ini = (x={x}, y={y}, z={z})")
         return self._pos_ini
+
+    def leer_posicion(self, esperar: bool = True) -> tuple[float, float, float, float]:
+        """Pregunta al robot su posición real (G93): devuelve (x, y, z, w).
+
+        Con `esperar=False` lanza ErrorRobot si el robot está ocupado con otra orden, en vez de
+        quedarse esperando detrás de ella.
+        """
+        if not self._cerrojo.acquire(blocking=esperar):
+            raise ErrorRobot("El robot está ocupado con otra orden")
+        try:
+            self._comprobar_activo()
+            linea = self._driver.consultar("G93")
+        finally:
+            self._cerrojo.release()
+        try:
+            x, y, z, w = (float(v) for v in linea.split(","))
+        except ValueError as exc:
+            raise ErrorComunicacion(f"Respuesta inesperada a G93: {linea!r}") from exc
+        return x, y, z, w
 
     def validar_posicion(self, x: float, y: float, z: float) -> None:
         """Lanza ErrorFueraDeRango si (x, y, z) no está en el rango seguro (no mueve nada)."""

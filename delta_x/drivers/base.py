@@ -19,6 +19,10 @@ class Driver(ABC):
         hilo mientras un movimiento sigue en curso.
         """
 
+    def consultar(self, comando: str) -> str:
+        """Envía un comando que responde con una línea de datos y SIN 'Ok' (p. ej. G93)."""
+        raise NotImplementedError(f"{type(self).__name__} no soporta consultas")
+
     def reconectar(self) -> None:
         """Vuelve a abrir la conexión (si hace falta, por ejemplo tras un reinicio del robot)."""
 

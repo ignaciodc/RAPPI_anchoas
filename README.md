@@ -15,8 +15,9 @@ rappi_delta_x/
 ├── README.md
 ├── CHANGELOG.md
 ├── pyproject.toml           # paquete y configuración de ruff
-├── requirements.txt         # pyserial (comunicación USB)
+├── requirements.txt         # pyserial (USB) y Flask (API)
 ├── main.py                  # ciclo de recoger y soltar anchoas
+├── servidor.py              # arranca la API HTTP para la app Android
 ├── diagnostico_usb.py       # terminal para hablar con el robot a mano
 ├── diagnostico_wifi.py      # descubre IP/puerto TCP del WiFi del robot
 ├── delta_x/
@@ -26,11 +27,13 @@ rappi_delta_x/
 │   ├── almacen_pos.py       # guarda/carga pos_ini en JSON
 │   ├── robot.py             # clase RobotDeltaX (las funciones del robot)
 │   ├── ciclo.py             # ciclo de recogida y dejada de las anchoas
+│   ├── servidor.py          # API HTTP (Flask) que usa la app Android
 │   └── drivers/
 │       ├── base.py          # interfaz Driver
 │       ├── simulado.py      # DriverSimulado (sin hardware)
 │       ├── wifi.py          # DriverWifi (G-code por TCP, puerto 12345)
 │       └── serie.py         # DriverSerie (G-code por USB / puerto serie)
+├── android/                 # app Android (Kotlin + Jetpack Compose)
 ├── tests/                   # pruebas (no necesitan el robot)
 └── .github/workflows/       # pruebas automáticas en GitHub
 ```
@@ -156,6 +159,41 @@ robot = RobotDeltaX(DriverWifi(cfg.ip_robot, cfg.puerto_tcp, cfg.timeout_s), cfg
 
 La IP del robot se pone en `delta_x/config.py` (`ip_robot`). Si está detrás de otra máquina (por ejemplo
 una Raspberry Pi), ejecuta el programa en esa máquina o desde un PC que vea la IP del robot.
+
+## API HTTP y app Android
+
+La app Android no habla con el robot: habla con un servidor Python (`servidor.py`) que sí lo hace.
+Arquitectura: **tablet → HTTP (WiFi) → servidor en la Raspberry Pi → TCP → robot**.
+
+```
+pip install -r requirements.txt                              # incluye Flask
+python servidor.py                                           # simulación, sin robot
+python servidor.py --wifi --ip 192.168.101.112 --token CLAVE # robot real por red
+```
+
+Escucha en `0.0.0.0:5000` (cambia con `--host`/`--port`); la app necesita `http://<IP de la Pi>:5000`.
+El token también puede darse con la variable `RAPPI_TOKEN`; la app lo envía en la cabecera `X-Token`.
+Usa la API solo en una red de confianza: no hay cifrado.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/salud` | El servidor responde (sin token) |
+| `GET /api/configuracion` | Límites, alturas y valores por defecto del ciclo |
+| `GET /api/estado` | Parado, vacío, posición, `pos_ini` y progreso del ciclo (no habla con el robot) |
+| `GET /api/posicion` | Posición real con `G93` (409 si el robot está ocupado) |
+| `POST /api/mover` | `{"x":..,"y":..,"z":..}` (z opcional) |
+| `POST /api/succionar` · `/api/soltar` | Vacío ON · vacío OFF y soplo breve |
+| `GET`/`PUT /api/pos_ini` · `POST /api/pos_ini/ir` | Ver · fijar · ir a la posición inicial |
+| `POST /api/homing` | `G28` (el robot se mueve) |
+| `POST /api/parar` | Parada inmediata (sin token ni esperas) |
+| `POST /api/rearmar` | Reinicia el robot tras una parada; después, homing |
+| `POST /api/ciclo` · `GET /api/ciclo` · `POST /api/ciclo/cancelar` | Ciclo de anchoas en segundo plano, progreso y cancelar |
+
+Respuestas JSON: `{"ok": true, ...}` o `{"ok": false, "error": "...", "codigo": "..."}`. Códigos HTTP:
+400 datos inválidos · 401 token · 409 parado u ocupado (p. ej. orden manual durante un ciclo) ·
+422 fuera de rango · 503 sin comunicación con el robot.
+
+La app está en [`android/`](android/README.md). Ábrela con Android Studio.
 
 ## Antes de usar el robot real
 
