@@ -5,6 +5,7 @@ Esta herramienta lo comprueba en TU robot:
 
     python diagnostico_wifi.py 192.168.1.50                 # busca puertos TCP abiertos y prueba IsDelta
     python diagnostico_wifi.py 192.168.1.50 --puertos 3000 8080
+    python diagnostico_wifi.py 192.168.1.50 --rango 1 10000   # todos los puertos de 1 a 10000
     python diagnostico_wifi.py 192.168.1.50 --puerto 8080   # terminal: escribes G-code y ves la respuesta
 
 Solo envía `IsDelta` (el robot contesta `YesDelta`); no mueve nada. En el modo terminal, los
@@ -69,13 +70,17 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Diagnóstico WiFi del Delta X")
     p.add_argument("ip", help="IP del robot en tu red (la muestra la web http://deltax.com del robot)")
     p.add_argument("--puertos", nargs="+", type=int, help="puertos a probar (por defecto, los comunes)")
+    p.add_argument("--rango", nargs=2, type=int, metavar=("INI", "FIN"), help="prueba todos los puertos de INI a FIN")
     p.add_argument("--puerto", type=int, help="abre un terminal TCP en este puerto")
     args = p.parse_args()
 
     if args.puerto:
         terminal(args.ip, args.puerto)
         return
-    puertos = tuple(args.puertos) if args.puertos else PUERTOS_COMUNES
+    if args.rango:
+        puertos = tuple(range(args.rango[0], args.rango[1] + 1))
+    else:
+        puertos = tuple(args.puertos) if args.puertos else PUERTOS_COMUNES
     print(f"Probando {len(puertos)} puertos en {args.ip} ...")
     encontrados = escanear(args.ip, puertos)
     if not encontrados:
